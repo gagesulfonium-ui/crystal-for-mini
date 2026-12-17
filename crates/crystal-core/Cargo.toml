@@ -1,0 +1,15 @@
+[package]
+name = "crystal-core"
+description = "Security-hardened crystallography kernel for crystal for mini"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "crystal_core"
+path = "src/lib.rs"
+
+[dependencies]
+# Intentionally empty: the scientific kernel is pure safe Rust with no I/O other
+# than explicit, caller-provided file paths.

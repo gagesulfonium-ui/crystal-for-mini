@@ -1,0 +1,11 @@
+/target/
+/.tools/
+/.probe/
+/.extract-tmp/
+/source/
+/.agent-teams/
+/docs/core-check.log
+/tools/oracle/build/
+/artifacts/
+/dist/
+*.log

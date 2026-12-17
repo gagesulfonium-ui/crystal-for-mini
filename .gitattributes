@@ -1,0 +1,5 @@
+* -text
+*.rs text eol=lf
+*.md text eol=lf
+*.png binary
+*.cif -text

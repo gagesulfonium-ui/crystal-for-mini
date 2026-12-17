@@ -1,0 +1,23 @@
+[package]
+name = "crystal-for-mini"
+description = "crystal for mini v1.0.0 — secure native Rust crystallography workstation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+default-run = "crystal-for-mini"
+
+[[bin]]
+name = "crystal-for-mini"
+path = "src/main.rs"
+
+[dependencies]
+crystal-core = { workspace = true }
+eframe = "0.31.1"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+rfd = "0.15.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+include_dir = "0.7"
+
+[dev-dependencies]
