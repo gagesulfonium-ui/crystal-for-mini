@@ -1,0 +1,79 @@
+name: Publish crystal for mini 1.0.0 to GitHub Packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-package.yml']
+
+permissions:
+  packages: write
+
+concurrency:
+  group: crystal-for-mini-ghcr-1.0.0
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.repository == 'gagesulfonium-ui/crystal-for-mini' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ZIP: crystal-for-mini-v1.0.0-win64.zip
+      REF: ghcr.io/gagesulfonium-ui/crystal-for-mini:1.0.0
+      SHA256: cce87cdff7dddf8629b42b6010d6dfaf383b91f05d961d716ea9f621602a9568
+    steps:
+      - name: Verify the official ORAS CLI and Windows release
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 \
+            https://github.com/oras-project/oras/releases/download/v1.5.0/oras_1.5.0_linux_amd64.tar.gz -o oras.tar.gz
+          echo 'a3f9600ede822fa0eacc1160cb27243c1253f62cf2ddada7bebe203c551e6bb6  oras.tar.gz' | sha256sum --check
+          tar -xzf oras.tar.gz oras
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 \
+            "https://github.com/gagesulfonium-ui/crystal-for-mini/releases/download/v1.0.0/$ZIP" -o "$ZIP"
+          echo "$SHA256  $ZIP" | sha256sum --check
+      - name: Publish the portable ZIP as an OCI artifact and verify the download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | ./oras push --username "$GITHUB_ACTOR" --password-stdin \
+            --image-spec v1.0 --artifact-type application/vnd.crystal-for-mini.portable.v1 \
+            --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --annotation 'org.opencontainers.image.revision=748405ceb6c310b28a0bedee5836049d62b51d90' \
+            --annotation 'org.opencontainers.image.version=1.0.0' \
+            --annotation 'org.opencontainers.image.licenses=MIT' \
+            --annotation 'org.opencontainers.image.description=Portable Windows x64 crystal viewer. Developed on dsh. Rewrite in Rust.' \
+            "$REF" "$ZIP:application/zip"
+          mkdir verified
+          printf '%s' "$GH_TOKEN" | ./oras pull --username "$GITHUB_ACTOR" --password-stdin \
+            --output verified "$REF"
+          cmp "$ZIP" "verified/$ZIP"
+          echo "$SHA256  verified/$ZIP" | sha256sum --check
+      - name: Report the linked repository and package visibility
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import http.client, json, os, time
+          for delay in (1, 3, 6, 10):
+              time.sleep(delay)
+              conn = http.client.HTTPSConnection("api.github.com", timeout=15)
+              conn.request("GET", "/users/gagesulfonium-ui/packages/container/crystal-for-mini",
+                           headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                                    "User-Agent": "crystal-for-mini-package"})
+              response = conn.getresponse()
+              if response.status == 200:
+                  package = json.load(response)
+                  repo = (package.get("repository") or {}).get("full_name")
+                  print("Package", package["html_url"], "visibility", package["visibility"], "repository", repo)
+                  if repo == os.environ["GITHUB_REPOSITORY"]:
+                      break
+              else:
+                  print("Package status HTTP", response.status)
+              conn.close()
+          else:
+              print("::warning::Check repository linkage in package settings.")
